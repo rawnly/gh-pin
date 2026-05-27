@@ -4,18 +4,17 @@ import (
 	"bufio"
 	"cmp"
 	"encoding/hex"
-	"encoding/json"
+	"errors"
 	"fmt"
-	"io"
 	"net/http"
 	"os"
 	"path/filepath"
 	"slices"
 	"strings"
-	"time"
 
 	"github.com/Masterminds/semver/v3"
 	"github.com/caarlos0/log"
+	"github.com/cli/go-gh/v2/pkg/api"
 )
 
 const (
@@ -24,13 +23,18 @@ const (
 )
 
 var (
-	httpClient = &http.Client{Timeout: 15 * time.Second}
-	token      = os.Getenv("GITHUB_TOKEN")
-	tagCache   = map[string]Tag{}
-	refCache   = map[string]Object{}
+	gh       *api.RESTClient
+	tagCache = map[string]Tag{}
+	refCache = map[string]Object{}
 )
 
 func main() {
+	client, err := api.DefaultRESTClient()
+	if err != nil {
+		log.WithError(err).Fatal("could not create github client")
+	}
+	gh = client
+
 	dir := ".github/workflows"
 	if len(os.Args) > 1 {
 		dir = os.Args[1]
@@ -180,16 +184,8 @@ func getRef(repo, ref string) (Object, error) {
 	if v, ok := refCache[key]; ok {
 		return v, nil
 	}
-	r, status, err := getGH("https://api.github.com/repos/" + repo + "/commits/" + ref)
-	if err != nil {
-		return Object{}, fmt.Errorf("github: branch: %s: %w", key, err)
-	}
-	if status != http.StatusOK {
-		return Object{}, fmt.Errorf("github: branch: %s: status %d", key, status)
-	}
-
 	var obj Object
-	if err := json.NewDecoder(r).Decode(&obj); err != nil {
+	if err := gh.Get("repos/"+repo+"/commits/"+ref, &obj); err != nil {
 		return Object{}, fmt.Errorf("github: branch: %s: %w", key, err)
 	}
 	refCache[key] = obj
@@ -201,16 +197,12 @@ func getTag(repo, ref string) (Tag, error) {
 	if v, ok := tagCache[key]; ok {
 		return v, nil
 	}
-	r, status, err := getGH("https://api.github.com/repos/" + repo + "/git/refs/tags")
-	if err != nil {
-		return Tag{}, fmt.Errorf("github: tag: %s: %w", key, err)
-	}
-	defer r.Close() // nolint:errcheck
-	if status == http.StatusNotFound {
-		return Tag{}, nil
-	}
 	var out []Tag
-	if err := json.NewDecoder(r).Decode(&out); err != nil {
+	if err := gh.Get("repos/"+repo+"/git/refs/tags", &out); err != nil {
+		var httpErr *api.HTTPError
+		if errors.As(err, &httpErr) && httpErr.StatusCode == http.StatusNotFound {
+			return Tag{}, nil
+		}
 		return Tag{}, fmt.Errorf("github: tag: %s: %w", key, err)
 	}
 	var candidates []Tag
@@ -244,22 +236,6 @@ func getTag(repo, ref string) (Tag, error) {
 func isYaml(path string) bool {
 	ext := filepath.Ext(path)
 	return ext == ".yml" || ext == ".yaml"
-}
-
-func getGH(url string) (io.ReadCloser, int, error) {
-	req, err := http.NewRequest(http.MethodGet, url, nil)
-	if err != nil {
-		return nil, 0, err
-	}
-	req.Header.Set("User-Agent", "pinata")
-	if token != "" {
-		req.Header.Set("Authorization", "Bearer "+token)
-	}
-	resp, err := httpClient.Do(req)
-	if err != nil {
-		return nil, 0, err
-	}
-	return resp.Body, resp.StatusCode, nil
 }
 
 type Tag struct {

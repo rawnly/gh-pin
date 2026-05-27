@@ -2,13 +2,15 @@ module github.com/federicovitale-satispay/gh-pin
 
 go 1.26.2
 
-require github.com/cli/go-gh/v2 v2.13.0
+require (
+	github.com/Masterminds/semver/v3 v3.5.0
+	github.com/caarlos0/log v0.6.0
+	github.com/cli/go-gh/v2 v2.13.0
+)
 
 require (
 	charm.land/lipgloss/v2 v2.0.3 // indirect
-	github.com/Masterminds/semver/v3 v3.5.0 // indirect
 	github.com/aymanbagabas/go-osc52/v2 v2.0.1 // indirect
-	github.com/caarlos0/log v0.6.0 // indirect
 	github.com/charmbracelet/colorprofile v0.4.3 // indirect
 	github.com/charmbracelet/ultraviolet v0.0.0-20260525132238-948f4557a654 // indirect
 	github.com/charmbracelet/x/ansi v0.11.7 // indirect
@@ -18,7 +20,6 @@ require (
 	github.com/cli/safeexec v1.0.0 // indirect
 	github.com/cli/shurcooL-graphql v0.0.4 // indirect
 	github.com/clipperhouse/displaywidth v0.11.0 // indirect
-	github.com/clipperhouse/stringish v0.1.1 // indirect
 	github.com/clipperhouse/uax29/v2 v2.7.0 // indirect
 	github.com/henvic/httpretty v0.0.6 // indirect
 	github.com/kr/pretty v0.3.1 // indirect
